@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Oficinas Endesa - Valencia</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        h2 {
+            text-align: center;
+            color: #0056b3;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        @media (min-width: 768px) {
+            .container {
+                flex-direction: row;
+            }
+        }
+        /* Estilos del Mapa */
+        #map {
+            height: 550px;
+            flex: 2;
+            border-radius: 8px;
+            border: 2px solid #eee;
+        }
+        /* Estilos de la Lista de Oficinas */
+        .office-list {
+            flex: 1;
+            height: 550px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        .office-card {
+            background-color: #e9f2fb;
+            border-left: 5px solid #0056b3;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .office-card:hover {
+            background-color: #d0e3f5;
+        }
+        .office-card h4 {
+            margin: 0 0 5px 0;
+            color: #0056b3;
+        }
+        .office-card p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .directions-link {
+            display: inline-block;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #fff;
+            background-color: #28a745;
+            padding: 6px 12px;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        .directions-link:hover {
+            background-color: #218838;
+        }
+        /* Estilos del Popup dentro del mapa */
+        .leaflet-popup-content h4 {
+            margin: 0 0 5px 0;
+            color: #0056b3;
+        }
+        .leaflet-popup-content p {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Encuentra tu Oficina Endesa en Valencia</h2>
+
+<div class="container">
+    <div class="office-list" id="office-list">
+        </div>
+    
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Datos de las oficinas con coordenadas aproximadas en Valencia y Mislata
+    const offices = [
+        {
+            name: "Oficina Endesa Climasa",
+            lat: 39.4627,
+            lng: -0.3678,
+            address: "Calle Duque De Calabria, Bajo, 6, 46005 Valencia",
+            hours: "L-J: 9:00-13:30 y 15:30-17:30<br>V: 9:00-13:30"
+        },
+        {
+            name: "Oficina Endesa Energuia",
+            lat: 39.4705,
+            lng: -0.3774,
+            address: "Calle Periodista Azzati, 7, 46002 Valencia",
+            hours: "L-V: 8:00-18:00"
+        },
+        {
+            name: "Oficina Endesa Intecas De Gas",
+            lat: 39.4754,
+            lng: -0.3855,
+            address: "Calle Doctor Peset Cervera, Bajo, 19, 46008 Valencia",
+            hours: "L-V: 9:30-14:00 y 16:00-19:00"
+        },
+        {
+            name: "Oficina Endesa Nicsol",
+            lat: 39.4772,
+            lng: -0.4035,
+            address: "Calle Hernández Lázaro, 10, 46035 Valencia",
+            hours: "L-V: 10:00-15:00 y 16:00-21:00<br>Sábados: 10:00-21:00"
+        },
+        {
+            name: "Oficina Endesa Salesland",
+            lat: 39.4665,
+            lng: -0.3831,
+            address: "Calle Heroe Romeu, 2º, 20, 46008 Valencia",
+            hours: "L-J: 9:30-14:00 y 16:00-19:00<br>V: 10:00-14:00 y 16:00-18:00"
+        },
+        {
+            name: "Oficina Endesa Quality",
+            lat: 39.4474,
+            lng: -0.3824,
+            address: "Calle Carteros, 70 (Edificio Albufera Center, Of. 305) Valencia",
+            hours: "L-V: 9:00-14:00 y 16:00-19:00"
+        },
+        {
+            name: "Oficina Endesa Nicsol (Mislata)",
+            lat: 39.4750,
+            lng: -0.4180,
+            address: "Calle El Palleter, Bajo A, 7, Mislata",
+            hours: "L-V: 9:00-14:00 y 14:00-22:00<br>Sábados: 9:00-22:00"
+        }
+    ];
+
+    // Inicializar el mapa centrado en Valencia
+    const map = L.map('map').setView([39.4699, -0.3763], 13);
+
+    // Añadir capa de OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const listContainer = document.getElementById('office-list');
+    const markers = [];
+
+    // Recorrer los datos para crear marcadores y la lista
+    offices.forEach((office, index) => {
+        // Enlace dinámico a Google Maps
+        const mapsLink = `https://www.google.com/maps/dir/?api=1&destination=${office.lat},${office.lng}`;
+
+        // Crear el contenido del Popup
+        let popupContent = `
+            <h4>${office.name}</h4>
+            <p>📍 ${office.address}</p>
+            <p>⏰ ${office.hours}</p>
+            <a href="${mapsLink}" target="_blank" class="directions-link">🗺️ Cómo llegar</a>
+        `;
+
+        // Añadir marcador al mapa
+        const marker = L.marker([office.lat, office.lng])
+            .addTo(map)
+            .bindPopup(popupContent);
+        
+        markers.push(marker);
+
+        // Crear tarjeta en la lista lateral
+        const card = document.createElement('div');
+        card.className = 'office-card';
+        card.innerHTML = `
+            <h4>${office.name}</h4>
+            <p>📍 ${office.address}</p>
+            <p>⏰ ${office.hours}</p>
+            <a href="${mapsLink}" target="_blank" class="directions-link" onclick="event.stopPropagation();">🗺️ Cómo llegar</a>
+        `;
+        
+        // Al hacer clic en la tarjeta, centrar mapa y abrir popup
+        card.onclick = () => {
+            map.flyTo([office.lat, office.lng], 16);
+            marker.openPopup();
+        };
+
+        listContainer.appendChild(card);
+    });
+</script>
+
+</body>
+</html>
